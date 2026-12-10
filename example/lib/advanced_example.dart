@@ -77,7 +77,7 @@ class ApiUsageTab extends StatefulWidget {
 class _ApiUsageTabState extends State<ApiUsageTab> {
   final TextEditingController _phoneController = TextEditingController();
   PhoneNumber? _currentNumber;
-  Map<String, dynamic> _apiResults = {};
+  final Map<String, dynamic> _apiResults = {};
   bool _isLoading = false;
 
   @override
@@ -386,7 +386,7 @@ class CallbacksTab extends StatefulWidget {
 }
 
 class _CallbacksTabState extends State<CallbacksTab> {
-  List<String> _eventLog = [];
+  final List<String> _eventLog = [];
   PhoneNumber? _lastNumber;
   bool _isValid = false;
   String? _savedNumber;

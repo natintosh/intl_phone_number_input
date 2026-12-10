@@ -322,6 +322,10 @@ Phone: ${_phoneNumber?.phoneNumber}
 Country: ${_phoneNumber?.isoCode}''';
     });
 
+    if (!mounted) {
+      return;
+    }
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Registration submitted successfully!'),
