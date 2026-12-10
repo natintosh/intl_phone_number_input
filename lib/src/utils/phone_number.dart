@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:collection/collection.dart' show IterableExtension;
 import 'package:equatable/equatable.dart';
 import 'package:intl_phone_number_input/src/models/country_list.dart';
 import 'package:intl_phone_number_input/src/utils/phone_number/phone_number_util.dart';
@@ -227,7 +226,7 @@ class PhoneNumber extends Equatable {
         '',
       );
     } else {
-      throw new Exception('ISO Code is "${phoneNumber.isoCode}"');
+      throw Exception('ISO Code is "${phoneNumber.isoCode}"');
     }
   }
 
@@ -251,21 +250,13 @@ class PhoneNumber extends Equatable {
   /// print(national); // Output: "234567890"
   /// ```
   String parseNumber() {
-    return this.phoneNumber!.replaceAll("${this.dialCode}", '');
+    return PhoneNumberUtil.stripDialCode(this.phoneNumber!, this.dialCode);
   }
 
   /// For predefined phone number returns Country's [isoCode] from the dial code,
   /// Returns null if not found.
   static String? getISO2CodeByPrefix(String prefix) {
-    if (prefix.isNotEmpty) {
-      prefix = prefix.startsWith('+') ? prefix : '+$prefix';
-      var country = Countries.countryList
-          .firstWhereOrNull((country) => country['dial_code'] == prefix);
-      if (country != null && country['alpha_2_code'] != null) {
-        return country['alpha_2_code'];
-      }
-    }
-    return null;
+    return PhoneNumberUtil.isoCodeForDialCode(prefix, Countries.countryList);
   }
 
   /// Returns [PhoneNumberType] which is the type of phone number

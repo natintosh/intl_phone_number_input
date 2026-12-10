@@ -124,7 +124,8 @@ SelectorConfig({
 | inputBorder                         | InputBorder            |        null               |
 | inputDecoration                     | InputDecoration        |        null               |
 | initialValue                        | PhoneNumber            |        null               |
-| hintText                            | String                 |     Phone Number          |
+| hintText                            | String                 | country pattern, else 'Phone number' |
+| hintCharacter                       | String                 |        null               |
 | selectorButtonOnErrorPadding        | double                 |        24                 |
 | spaceBetweenSelectorAndTextField    | double                 |        12                 |
 | maxLength                           | integer                |        15                 |

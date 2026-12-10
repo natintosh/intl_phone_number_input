@@ -13,7 +13,7 @@ class CountrySearchListWidget extends StatefulWidget {
   final bool? showFlags;
   final bool? useEmoji;
 
-  CountrySearchListWidget(
+  const CountrySearchListWidget(
     this.countries,
     this.locale, {
     this.searchBoxDecoration,
@@ -29,7 +29,7 @@ class CountrySearchListWidget extends StatefulWidget {
 }
 
 class _CountrySearchListWidgetState extends State<CountrySearchListWidget> {
-  late TextEditingController _searchController = TextEditingController();
+  late final TextEditingController _searchController = TextEditingController();
   late List<Country> filteredCountries;
 
   @override
@@ -151,7 +151,8 @@ class DirectionalCountryListTile extends StatelessWidget {
       color: Colors.transparent,
       child: ListTile(
         key: Key(TestHelper.countryItemKeyValue(country.alpha2Code)),
-        leading: (showFlags ? _Flag(country: country, useEmoji: useEmoji) : null),
+        leading:
+            (showFlags ? _Flag(country: country, useEmoji: useEmoji) : null),
         title: Align(
           alignment: AlignmentDirectional.centerStart,
           child: Text(
@@ -163,7 +164,7 @@ class DirectionalCountryListTile extends StatelessWidget {
         subtitle: Align(
           alignment: AlignmentDirectional.centerStart,
           child: Text(
-            '${country.dialCode ?? ''}',
+            country.dialCode ?? '',
             textDirection: TextDirection.ltr,
             textAlign: TextAlign.start,
           ),

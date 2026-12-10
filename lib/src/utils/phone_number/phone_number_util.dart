@@ -12,8 +12,65 @@ class PhoneNumberUtil {
     if (phoneNumber.length < 2) {
       return false;
     }
-    final number = phoneUtil.parse(phoneNumber, isoCode.toUpperCase());
-    return phoneUtil.isValidNumber(number);
+    try {
+      final number = phoneUtil.parse(phoneNumber, isoCode.toUpperCase());
+      return phoneUtil.isValidNumber(number);
+    } on p.NumberParseException {
+      // Input that cannot be parsed is an invalid number, not a failure.
+      return false;
+    }
+  }
+
+  /// Returns the main region for a country calling code, such as `US` for
+  /// `1` and `GB` for `44`, or null when the code is unknown or belongs to a
+  /// non geographical entity.
+  static String? getMainRegionForDialCode(String dialCode) {
+    final int? code = int.tryParse(dialCode.replaceAll(RegExp(r'[^\d]'), ''));
+    if (code == null) {
+      return null;
+    }
+    final String region = phoneUtil.getRegionCodeForCountryCode(code);
+    return RegExp(r'^[A-Z]{2}$').hasMatch(region) && region != 'ZZ'
+        ? region
+        : null;
+  }
+
+  /// Removes a leading [dialCode] from [phoneNumber], with or without its
+  /// plus sign. Only the prefix is removed: the same digits appearing later
+  /// in the number are left alone.
+  static String stripDialCode(String phoneNumber, String? dialCode) {
+    final String code = (dialCode ?? '').replaceAll(RegExp(r'[^\d]'), '');
+    if (code.isEmpty) {
+      return phoneNumber;
+    }
+    if (phoneNumber.startsWith('+$code')) {
+      return phoneNumber.substring(code.length + 1);
+    }
+    final bool dialCodeHasPlus = (dialCode ?? '').trim().startsWith('+');
+    if (!dialCodeHasPlus && phoneNumber.startsWith(code)) {
+      return phoneNumber.substring(code.length);
+    }
+    return phoneNumber;
+  }
+
+  /// Finds the ISO code for a dial code among [countries], preferring the
+  /// main region of a shared code (`+1` is `US`, `+44` is `GB`).
+  static String? isoCodeForDialCode(
+      String prefix, List<Map<String, dynamic>> countries) {
+    if (prefix.isEmpty) {
+      return null;
+    }
+    final String dialCode = prefix.startsWith('+') ? prefix : '+$prefix';
+    final List<String> matches = <String>[
+      for (final Map<String, dynamic> country in countries)
+        if (country['dial_code'] == dialCode && country['alpha_2_code'] != null)
+          country['alpha_2_code'] as String,
+    ];
+    if (matches.isEmpty) {
+      return null;
+    }
+    final String? mainRegion = getMainRegionForDialCode(dialCode);
+    return matches.contains(mainRegion) ? mainRegion : matches.first;
   }
 
   /// [normalizePhoneNumber] normalizes a string of characters representing a phone number
@@ -83,7 +140,7 @@ class RegionInfo {
   }
 
   Map<String, dynamic> toJson() {
-    final Map<String, dynamic> data = new Map<String, dynamic>();
+    final Map<String, dynamic> data = <String, dynamic>{};
     data['regionCode'] = this.regionPrefix;
     data['isoCode'] = this.isoCode;
     data['formattedPhoneNumber'] = this.formattedPhoneNumber;
