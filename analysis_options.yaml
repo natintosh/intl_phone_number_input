@@ -1,0 +1,17 @@
+analyzer:
+  exclude:
+    - build/**
+include: package:flutter_lints/flutter.yaml
+
+linter:
+  rules:
+    # Public API names such as PhoneInputSelectorType.BOTTOM_SHEET and
+    # PhoneNumberType.FIXED_LINE predate this rule. Renaming them is a
+    # breaking change and belongs in a major release.
+    constant_identifier_names: false
+    # Style only, and touching every file would conflict with the open pull
+    # requests. To be switched on in a dedicated clean up.
+    unnecessary_this: false
+    use_key_in_widget_constructors: false
+    use_super_parameters: false
+    library_private_types_in_public_api: false

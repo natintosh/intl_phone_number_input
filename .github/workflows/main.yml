@@ -1,32 +1,41 @@
-#name: Intl CI
-#
-#on:
-#  push:
-#    branches: [ develop ]
-#  pull_request:
-#    branches: [ develop ]
-#
-#jobs:
-#  test:
-#
-#    runs-on: macos-latest
-#
-#    steps:
-#    - uses: actions/checkout@v2
-#
-#    - name: Install Flutter CI
-#      uses: takuyaohashi/setup-flutter@v1
-#    - run: flutter doctor
-#
-#    - name: Setup android emulator of drive test
-#      uses: ReactiveCircus/android-emulator-runner@v2.7.0
-#      with:
-#        api-level: 29
-#        script:  |
-#          flutter devices
-#          flutter pub get
-#          flutter drive --target=./example/test_driver/app/app.dart
-  
+name: CI
 
+on:
+  push:
+    branches: [develop, master]
+  pull_request:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      # 3.47 is the last line before package:flutter/material.dart was
+      # deprecated in favour of package:material_ui. The 0.7.x releases stay
+      # on the in-framework library, so they are checked against it.
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.x
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed lib test
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Test
+        run: flutter test
+
+      - name: Test the example app
+        working-directory: example
+        run: flutter test

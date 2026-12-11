@@ -240,4 +240,30 @@ class CountryHints {
     'ZM': 'xx xxx xxxx',
     'ZW': 'x xxx xxxx',
   };
+
+  /// Hint shown when a country has no known pattern.
+  static const String fallbackHint = 'Phone number';
+
+  /// Picks the hint to show for [isoCode].
+  ///
+  /// An explicit [hintText] always wins. Otherwise the country pattern is
+  /// used, with every `x` swapped for [hintCharacter] when one is given, and
+  /// [fallbackHint] covers countries that have no pattern.
+  static String resolve({
+    required String? isoCode,
+    String? hintText,
+    String? hintCharacter,
+  }) {
+    if (hintText != null) {
+      return hintText;
+    }
+    final String? pattern = hints[isoCode?.toUpperCase()];
+    if (pattern == null) {
+      return fallbackHint;
+    }
+    if (hintCharacter == null) {
+      return pattern;
+    }
+    return pattern.replaceAll('x', hintCharacter);
+  }
 }
