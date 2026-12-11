@@ -127,9 +127,8 @@ class AsYouTypeFormatter extends TextInputFormatter {
     if (dialCode.length > 4) {
       if (isPartOfNorthAmericanNumberingPlan(dialCode)) {
         String northAmericaDialCode = '+1';
-        String countryDialCodeWithSpace = northAmericaDialCode +
-            ' ' +
-            dialCode.replaceFirst(northAmericaDialCode, '');
+        String countryDialCodeWithSpace =
+            '$northAmericaDialCode ${dialCode.replaceFirst(northAmericaDialCode, '')}';
 
         return filteredPhoneNumber!
             .replaceFirst(countryDialCodeWithSpace, '')

@@ -1,30 +1,46 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility that Flutter provides. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
+import 'package:intl_phone_number_input/intl_phone_number_input.dart';
 import 'package:intlphonenumberinputtest/main.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
+  testWidgets('the example list opens', (WidgetTester tester) async {
+    // Tall enough for every card of the lazily built list to be on screen.
+    tester.view.physicalSize = const Size(1200, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
     await tester.pumpWidget(ExampleNavigatorApp());
+    await tester.pumpAndSettle();
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
-
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('Phone Number Input Examples'), findsOneWidget);
+    for (final String title in <String>[
+      'Validation Example',
+      'Styling Example',
+      'Advanced Example',
+    ]) {
+      expect(find.text(title), findsOneWidget, reason: title);
+    }
+    expect(tester.takeException(), isNull);
   });
+
+  for (final String title in <String>[
+    'Validation Example',
+    'Styling Example',
+    'Advanced Example',
+  ]) {
+    testWidgets('$title renders a phone input', (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1200, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(ExampleNavigatorApp());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(title));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(InternationalPhoneNumberInput), findsWidgets);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

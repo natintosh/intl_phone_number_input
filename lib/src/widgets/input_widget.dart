@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:intl_phone_number_input/src/models/country_list.dart';
 import 'package:intl_phone_number_input/src/models/country_model.dart';
 import 'package:intl_phone_number_input/src/providers/country_provider.dart';
+import 'package:intl_phone_number_input/src/utils/country_hints.dart';
 import 'package:intl_phone_number_input/src/utils/formatter/as_you_type_formatter.dart';
 import 'package:intl_phone_number_input/src/utils/phone_number.dart';
 import 'package:intl_phone_number_input/src/utils/phone_number/phone_number_util.dart';
@@ -202,7 +203,12 @@ class InternationalPhoneNumberInput extends StatefulWidget {
 
   /// Placeholder text displayed when the input is empty.
   ///
-  /// Defaults to 'Phone number'.
+  /// When null (the default), an example pattern for the selected country is
+  /// shown, such as 'xxx xxx xxxx', falling back to 'Phone number' for
+  /// countries without a known pattern. An explicit value always wins.
+  ///
+  /// Ignored when [inputDecoration] is provided: set
+  /// [InputDecoration.hintText] there instead.
   final String? hintText;
 
   /// Error message displayed when validation fails.
@@ -341,7 +347,18 @@ class InternationalPhoneNumberInput extends StatefulWidget {
   /// ```
   final List<String>? countries;
 
-  InternationalPhoneNumberInput(
+  /// Character to use as a placeholder in the auto-formatted hint text.
+  ///
+  /// If provided, this character replaces the default placeholder 'x' in
+  /// the country-specific hint text.
+  ///
+  /// Example:
+  /// ```dart
+  /// hintCharacter: '#', // 'xx xxx xxxx' becomes '## ### ####'
+  /// ```
+  final String? hintCharacter;
+
+  const InternationalPhoneNumberInput(
       {Key? key,
       this.selectorConfig = const SelectorConfig(),
       required this.onInputChanged,
@@ -355,7 +372,8 @@ class InternationalPhoneNumberInput extends StatefulWidget {
       this.keyboardAction,
       this.keyboardType = TextInputType.phone,
       this.initialValue,
-      this.hintText = 'Phone number',
+      this.hintText,
+      this.hintCharacter,
       this.errorMessage = 'Invalid phone number',
       this.selectorButtonOnErrorPadding = 24,
       this.spaceBetweenSelectorAndTextField = 12,
@@ -394,12 +412,24 @@ class _InputWidgetState extends State<InternationalPhoneNumberInput> {
   List<Country> countries = [];
   bool isNotValid = true;
 
+  /// True when [controller] was created here and must be disposed here.
+  bool _ownsController = false;
+
   @override
   void initState() {
     super.initState();
     loadCountries();
+    _ownsController = widget.textFieldController == null;
     controller = widget.textFieldController ?? TextEditingController();
     initialiseWidget();
+  }
+
+  @override
+  void dispose() {
+    if (_ownsController) {
+      controller?.dispose();
+    }
+    super.dispose();
   }
 
   @override
@@ -418,9 +448,23 @@ class _InputWidgetState extends State<InternationalPhoneNumberInput> {
 
   @override
   void didUpdateWidget(InternationalPhoneNumberInput oldWidget) {
+    if (oldWidget.textFieldController != widget.textFieldController) {
+      final TextEditingController? previous = controller;
+      final bool ownedPrevious = _ownsController;
+      _ownsController = widget.textFieldController == null;
+      controller = widget.textFieldController ?? TextEditingController();
+      if (ownedPrevious) {
+        // The text field still holds the previous controller until the next
+        // build, so it is released after this frame.
+        WidgetsBinding.instance
+            .addPostFrameCallback((_) => previous?.dispose());
+      }
+    }
     loadCountries(previouslySelectedCountry: country);
-    if (oldWidget.initialValue?.hash != widget.initialValue?.hash) {
-      if (country!.alpha2Code != widget.initialValue?.isoCode) {
+    // Compared by value. A parent that rebuilds with an equal initialValue
+    // must not wipe what the user has typed.
+    if (oldWidget.initialValue != widget.initialValue) {
+      if (country?.alpha2Code != widget.initialValue?.isoCode) {
         loadCountries();
       }
       initialiseWidget();
@@ -429,22 +473,43 @@ class _InputWidgetState extends State<InternationalPhoneNumberInput> {
   }
 
   /// [initialiseWidget] sets initial values of the widget
-  void initialiseWidget() async {
-    if (widget.initialValue != null) {
-      if (widget.initialValue!.phoneNumber != null &&
-          widget.initialValue!.phoneNumber!.isNotEmpty &&
-          (await PhoneNumberUtil.isValidNumber(
-              phoneNumber: widget.initialValue!.phoneNumber!,
-              isoCode: widget.initialValue!.isoCode!))!) {
-        String phoneNumber =
-            await PhoneNumber.getParsableNumber(widget.initialValue!);
+  Future<void> initialiseWidget() async {
+    final PhoneNumber? initialValue = widget.initialValue;
+    final String? number = initialValue?.phoneNumber;
+    final String? isoCode = initialValue?.isoCode;
+    if (initialValue == null ||
+        number == null ||
+        number.isEmpty ||
+        isoCode == null ||
+        isoCode.isEmpty) {
+      return;
+    }
 
-        controller!.text = widget.formatInput
-            ? phoneNumber
-            : phoneNumber.replaceAll(RegExp(r'[^\d+]'), '');
-
-        phoneNumberControllerListener();
+    try {
+      final bool? isValid = await PhoneNumberUtil.isValidNumber(
+          phoneNumber: number, isoCode: isoCode);
+      if (isValid != true) {
+        return;
       }
+
+      final String phoneNumber = await PhoneNumber.getParsableNumber(
+        initialValue,
+      );
+
+      // The widget may have been removed, or handed a newer initialValue,
+      // while the number was being parsed.
+      if (!mounted || widget.initialValue != initialValue) {
+        return;
+      }
+
+      controller!.text = widget.formatInput
+          ? phoneNumber
+          : phoneNumber.replaceAll(RegExp(r'[^\d+]'), '');
+
+      phoneNumberControllerListener();
+    } on Exception {
+      // An initial value that cannot be parsed leaves the field empty.
+      return;
     }
   }
 
@@ -485,6 +550,9 @@ class _InputWidgetState extends State<InternationalPhoneNumberInput> {
 
       getParsedPhoneNumber(parsedPhoneNumberString, this.country?.alpha2Code)
           .then((phoneNumber) {
+        if (!this.mounted) {
+          return;
+        }
         if (phoneNumber == null) {
           String phoneNumber =
               '${this.country?.dialCode}$parsedPhoneNumberString';
@@ -542,7 +610,11 @@ class _InputWidgetState extends State<InternationalPhoneNumberInput> {
     InputDecoration value = decoration ??
         InputDecoration(
           border: widget.inputBorder ?? UnderlineInputBorder(),
-          hintText: widget.hintText,
+          hintText: CountryHints.resolve(
+            isoCode: country?.alpha2Code,
+            hintText: widget.hintText,
+            hintCharacter: widget.hintCharacter,
+          ),
         );
 
     if (widget.selectorConfig.setSelectorButtonAsPrefixIcon) {
@@ -605,7 +677,7 @@ class _InputWidgetState extends State<InternationalPhoneNumberInput> {
           controller!.text.replaceAll(RegExp(r'[^\d+]'), '');
 
       String phoneNumber =
-          '${this.country?.dialCode ?? ''}' + parsedPhoneNumberString;
+          '${this.country?.dialCode ?? ''}$parsedPhoneNumberString';
 
       widget.onSaved?.call(
         PhoneNumber(
@@ -635,9 +707,7 @@ class _InputWidgetState extends State<InternationalPhoneNumberInput> {
 
 class _InputWidgetView
     extends WidgetView<InternationalPhoneNumberInput, _InputWidgetState> {
-  final _InputWidgetState state;
-
-  _InputWidgetView({Key? key, required this.state})
+  const _InputWidgetView({Key? key, required _InputWidgetState state})
       : super(key: key, state: state);
 
   @override
@@ -645,73 +715,71 @@ class _InputWidgetView
     final countryCode = state.country?.alpha2Code ?? '';
     final dialCode = state.country?.dialCode ?? '';
 
-    return Container(
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.start,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: <Widget>[
-          if (!widget.selectorConfig.setSelectorButtonAsPrefixIcon) ...[
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                SelectorButton(
-                  country: state.country,
-                  countries: state.countries,
-                  onCountryChanged: state.onCountryChanged,
-                  selectorConfig: widget.selectorConfig,
-                  selectorTextStyle: widget.selectorTextStyle,
-                  searchBoxDecoration: widget.searchBoxDecoration,
-                  locale: state.locale,
-                  isEnabled: widget.isEnabled,
-                  autoFocusSearchField: widget.autoFocusSearch,
-                  isScrollControlled: widget.countrySelectorScrollControlled,
-                ),
-                SizedBox(
-                  height: state.selectorButtonBottomPadding,
-                ),
-              ],
-            ),
-            SizedBox(width: widget.spaceBetweenSelectorAndTextField),
-          ],
-          Flexible(
-            child: TextFormField(
-              key: widget.fieldKey ?? Key(TestHelper.TextInputKeyValue),
-              textDirection: TextDirection.ltr,
-              controller: state.controller,
-              cursorColor: widget.cursorColor,
-              focusNode: widget.focusNode,
-              enabled: widget.isEnabled,
-              autofocus: widget.autoFocus,
-              keyboardType: widget.keyboardType,
-              textInputAction: widget.keyboardAction,
-              style: widget.textStyle,
-              decoration: state.getInputDecoration(widget.inputDecoration),
-              textAlign: widget.textAlign,
-              textAlignVertical: widget.textAlignVertical,
-              onEditingComplete: widget.onSubmit,
-              onFieldSubmitted: widget.onFieldSubmitted,
-              autovalidateMode: widget.autoValidateMode,
-              autofillHints: widget.autofillHints,
-              validator: widget.validator ?? state.validator,
-              onSaved: state.onSaved,
-              scrollPadding: widget.scrollPadding,
-              inputFormatters: [
-                LengthLimitingTextInputFormatter(widget.maxLength),
-                widget.formatInput
-                    ? AsYouTypeFormatter(
-                        isoCode: countryCode,
-                        dialCode: dialCode,
-                        onInputFormatted: (TextEditingValue value) {
-                          state.controller!.value = value;
-                        },
-                      )
-                    : FilteringTextInputFormatter.digitsOnly,
-              ],
-              onChanged: state.onChanged,
-            ),
-          )
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: <Widget>[
+        if (!widget.selectorConfig.setSelectorButtonAsPrefixIcon) ...[
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              SelectorButton(
+                country: state.country,
+                countries: state.countries,
+                onCountryChanged: state.onCountryChanged,
+                selectorConfig: widget.selectorConfig,
+                selectorTextStyle: widget.selectorTextStyle,
+                searchBoxDecoration: widget.searchBoxDecoration,
+                locale: state.locale,
+                isEnabled: widget.isEnabled,
+                autoFocusSearchField: widget.autoFocusSearch,
+                isScrollControlled: widget.countrySelectorScrollControlled,
+              ),
+              SizedBox(
+                height: state.selectorButtonBottomPadding,
+              ),
+            ],
+          ),
+          SizedBox(width: widget.spaceBetweenSelectorAndTextField),
         ],
-      ),
+        Flexible(
+          child: TextFormField(
+            key: widget.fieldKey ?? Key(TestHelper.TextInputKeyValue),
+            textDirection: TextDirection.ltr,
+            controller: state.controller,
+            cursorColor: widget.cursorColor,
+            focusNode: widget.focusNode,
+            enabled: widget.isEnabled,
+            autofocus: widget.autoFocus,
+            keyboardType: widget.keyboardType,
+            textInputAction: widget.keyboardAction,
+            style: widget.textStyle,
+            decoration: state.getInputDecoration(widget.inputDecoration),
+            textAlign: widget.textAlign,
+            textAlignVertical: widget.textAlignVertical,
+            onEditingComplete: widget.onSubmit,
+            onFieldSubmitted: widget.onFieldSubmitted,
+            autovalidateMode: widget.autoValidateMode,
+            autofillHints: widget.autofillHints,
+            validator: widget.validator ?? state.validator,
+            onSaved: state.onSaved,
+            scrollPadding: widget.scrollPadding,
+            inputFormatters: [
+              LengthLimitingTextInputFormatter(widget.maxLength),
+              widget.formatInput
+                  ? AsYouTypeFormatter(
+                      isoCode: countryCode,
+                      dialCode: dialCode,
+                      onInputFormatted: (TextEditingValue value) {
+                        state.controller!.value = value;
+                      },
+                    )
+                  : FilteringTextInputFormatter.digitsOnly,
+            ],
+            onChanged: state.onChanged,
+          ),
+        )
+      ],
     );
   }
 }

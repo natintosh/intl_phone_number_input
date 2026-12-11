@@ -1,3 +1,18 @@
+## [0.7.6]
+* Fixed the `ListTile` assertion thrown by the bottom sheet selector on Flutter 3.44 and later (#494, thanks @KarinBerg)
+* Fixed the field being reset to `initialValue` every time the parent rebuilt. `initialValue` is now compared by value, so only a different number or country re-initialises the field. To force a reset to the same value, give the widget a new `Key` or set the text through `textFieldController`
+* Fixed a crash when `initialValue` had a phone number but no `isoCode`, or a number that could not be parsed
+* Fixed `PhoneNumberUtil.isValidNumber` throwing `NumberParseException` for unparsable input. It now returns `false`
+* Fixed `PhoneNumber.parseNumber()` removing dial code digits from the middle of a number
+* Fixed `PhoneNumber.getISO2CodeByPrefix` returning a minor region for shared dial codes. `+1` now gives `US`, `+44` gives `GB` and `+7` gives `RU`
+* Fixed the internally created `TextEditingController` never being disposed
+* Added a country specific hint, such as `xxx xxx xxxx`, shown when `hintText` is not set, with `hintCharacter` to change the placeholder (#490, thanks @karwan01). An explicit `hintText` always wins, and `hintText: ''` shows no hint
+* Added Thai country names (#491, thanks @famasf1)
+* Added Sint Maarten, and the missing translations for Curaçao and Caribbean Netherlands (#471, #464, thanks @IndragithCodingo and @CharlesClayman)
+* Exported `Country` from the main library, for use with `countryComparator` (#322, thanks @Aerofluxx)
+* Removed the stale `backgroundColor` entry from the `SelectorConfig` README section (#468, thanks @rafaelcolladojr)
+* Enabled `flutter_lints` and added a CI workflow that checks formatting, analysis and tests on every pull request
+
 ## [0.7.5]
 * Fixed bug in `AsYouTypeFormatter` that could throw a `RangeError` if the user typed non digit characters
 * **Expanded test coverage**: Added 44 comprehensive unit and widget tests

@@ -1,0 +1,17 @@
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+    - ios/**
+    - web/**
+include: package:flutter_lints/flutter.yaml
+
+linter:
+  rules:
+    # The examples print callback values on purpose.
+    avoid_print: false
+    constant_identifier_names: false
+    use_key_in_widget_constructors: false
+    use_super_parameters: false
+    library_private_types_in_public_api: false
+    avoid_unnecessary_containers: false
