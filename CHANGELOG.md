@@ -6,7 +6,7 @@
 * Fixed `PhoneNumber.parseNumber()` removing dial code digits from the middle of a number
 * Fixed `PhoneNumber.getISO2CodeByPrefix` returning a minor region for shared dial codes. `+1` now gives `US`, `+44` gives `GB` and `+7` gives `RU`
 * Fixed the internally created `TextEditingController` never being disposed
-* Added a country specific hint, such as `xxx xxx xxxx`, shown when `hintText` is not set, with `hintCharacter` to change the placeholder (#490, thanks @karwan01). An explicit `hintText` always wins
+* Added a country specific hint, such as `xxx xxx xxxx`, shown when `hintText` is not set, with `hintCharacter` to change the placeholder (#490, thanks @karwan01). An explicit `hintText` always wins, and `hintText: ''` shows no hint
 * Added Thai country names (#491, thanks @famasf1)
 * Added Sint Maarten, and the missing translations for Curaçao and Caribbean Netherlands (#471, #464, thanks @IndragithCodingo and @CharlesClayman)
 * Exported `Country` from the main library, for use with `countryComparator` (#322, thanks @Aerofluxx)

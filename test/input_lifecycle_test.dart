@@ -189,27 +189,82 @@ void main() {
       });
     });
 
-    testWidgets('unmounting straight after mounting is safe',
+    // Parsing is asynchronous, but the test binding drains pending work
+    // before every frame. To make a result arrive late for real, these two
+    // tests start the parse from inside the build that changes the tree.
+    testWidgets('a result that lands after unmounting is dropped',
         (WidgetTester tester) async {
-      int changesAfterUnmount = 0;
-      bool unmounted = false;
-      await tester.pumpWidget(_host(InternationalPhoneNumberInput(
-        onInputChanged: (_) {
-          if (unmounted) {
-            changesAfterUnmount++;
-          }
-        },
-        initialValue: PhoneNumber(phoneNumber: '+2348031234567', isoCode: 'NG'),
-      )));
-      await tester.pumpWidget(_host(const SizedBox()));
-      unmounted = true;
+      final GlobalKey inputKey = GlobalKey();
+      final List<PhoneNumber> changes = <PhoneNumber>[];
+      final List<bool> validations = <bool>[];
+      bool remove = false;
+      Widget build() => _host(Builder(builder: (BuildContext context) {
+            if (remove) {
+              final dynamic state = inputKey.currentState;
+              state.phoneNumberControllerListener();
+              state.initialiseWidget();
+              return const SizedBox();
+            }
+            return InternationalPhoneNumberInput(
+              key: inputKey,
+              onInputChanged: changes.add,
+              onInputValidated: validations.add,
+              initialValue:
+                  PhoneNumber(phoneNumber: '+2348031234567', isoCode: 'NG'),
+            );
+          }));
+
+      await tester.pumpWidget(build());
+      await tester.pumpAndSettle();
+      expect(changes, isNotEmpty, reason: 'the mounted widget reports changes');
+      changes.clear();
+      validations.clear();
+
+      remove = true;
+      await tester.pumpWidget(build());
       await tester.pumpAndSettle();
 
+      expect(inputKey.currentState, isNull);
       expect(tester.takeException(), isNull);
-      expect(changesAfterUnmount, 0);
+      expect(changes, isEmpty);
+      expect(validations, isEmpty);
     });
 
-    testWidgets('a newer value wins when two arrive back to back',
+    testWidgets('a value replaced while it was being parsed is not applied',
+        (WidgetTester tester) async {
+      final GlobalKey inputKey = GlobalKey();
+      final TextEditingController controller = TextEditingController();
+      addTearDown(controller.dispose);
+      bool replace = false;
+      Widget build() => _host(Builder(builder: (BuildContext context) {
+            if (replace) {
+              // Still holds the first value, so this parse is now stale.
+              final dynamic state = inputKey.currentState;
+              state.initialiseWidget();
+            }
+            return InternationalPhoneNumberInput(
+              key: inputKey,
+              onInputChanged: (_) {},
+              textFieldController: controller,
+              initialValue: replace
+                  ? null
+                  : PhoneNumber(phoneNumber: '+2348031234567', isoCode: 'NG'),
+            );
+          }));
+
+      await tester.pumpWidget(build());
+      await tester.pumpAndSettle();
+      expect(controller.text, '803 123 4567');
+      controller.clear();
+
+      replace = true;
+      await tester.pumpWidget(build());
+      await tester.pumpAndSettle();
+
+      expect(controller.text, isEmpty);
+    });
+
+    testWidgets('the latest of several values is the one shown',
         (WidgetTester tester) async {
       final TextEditingController controller = TextEditingController();
       addTearDown(controller.dispose);
@@ -220,7 +275,6 @@ void main() {
           ));
 
       await tester.pumpWidget(build('+2348031234567'));
-      // Replaced before the first value has finished parsing.
       await tester.pumpWidget(build('+2348051234567'));
       await tester.pumpAndSettle();
 
